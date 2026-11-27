@@ -1,0 +1,233 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Player profile and lifetime Cribbage statistics scoped strictly to the authenticated user.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Authenticated Firebase UID of the player."
+        },
+        "displayName": {
+          "type": "string",
+          "description": "Player display name shown on Cribbage tables."
+        },
+        "gamesPlayed": {
+          "type": "integer",
+          "description": "Total completed games."
+        },
+        "gamesWon": {
+          "type": "integer",
+          "description": "Total games won."
+        },
+        "skunksGiven": {
+          "type": "integer",
+          "description": "Total games won while opponent scored under 91."
+        },
+        "highestHandScore": {
+          "type": "integer",
+          "description": "Highest single Cribbage hand scored (0 to 29)."
+        },
+        "totalPointsPegged": {
+          "type": "integer",
+          "description": "Cumulative Cribbage points pegged across matches."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the profile was created (FieldValue.serverTimestamp())."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the profile was last updated (FieldValue.serverTimestamp())."
+        }
+      },
+      "required": [
+        "userId",
+        "displayName",
+        "gamesPlayed",
+        "gamesWon",
+        "skunksGiven",
+        "highestHandScore",
+        "totalPointsPegged",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "MatchRecord": {
+      "title": "MatchRecord",
+      "description": "Completed Cribbage match summary stored under a player's personal history.",
+      "type": "object",
+      "properties": {
+        "opponentName": {
+          "type": "string",
+          "description": "Display name of the opponent."
+        },
+        "matchMode": {
+          "type": "string",
+          "enum": ["MULTIPLAYER_CLOUD", "MULTIPLAYER_WS", "PRACTICE_BOT"],
+          "description": "Game mode and transport used for the match."
+        },
+        "myScore": {
+          "type": "integer",
+          "description": "Final score of the current player (0 to 121)."
+        },
+        "opponentScore": {
+          "type": "integer",
+          "description": "Final score of the opponent (0 to 121)."
+        },
+        "won": {
+          "type": "boolean",
+          "description": "Whether the current player won the match."
+        },
+        "skunk": {
+          "type": "boolean",
+          "description": "Whether the match ended in a skunk."
+        },
+        "highestHand": {
+          "type": "integer",
+          "description": "Highest hand scored by the player during this match (0 to 29)."
+        },
+        "roomCode": {
+          "type": "string",
+          "description": "Room code for multiplayer matches or empty string for solo practice."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the match record was saved (FieldValue.serverTimestamp())."
+        }
+      },
+      "required": [
+        "opponentName",
+        "matchMode",
+        "myScore",
+        "opponentScore",
+        "won",
+        "skunk",
+        "highestHand",
+        "roomCode",
+        "createdAt"
+      ]
+    },
+    "RoundState": {
+      "title": "RoundState",
+      "description": "Current hand, crib, starter cut card, and pegging state within a Cribbage room.",
+      "type": "object",
+      "properties": {
+        "roundNumber": { "type": "integer" },
+        "dealerSeat": { "type": "integer" },
+        "activeTurnSeat": { "type": "integer" },
+        "hostHand": { "type": "array" },
+        "guestHand": { "type": "array" },
+        "hostPlayedCards": { "type": "array" },
+        "guestPlayedCards": { "type": "array" },
+        "cribCards": { "type": "array" },
+        "hostDiscarded": { "type": "boolean" },
+        "guestDiscarded": { "type": "boolean" },
+        "starterCard": { "type": "string" },
+        "peggingPile": { "type": "array" },
+        "peggingCount": { "type": "integer" },
+        "peggingHistory": { "type": "array" },
+        "hostSaidGo": { "type": "boolean" },
+        "guestSaidGo": { "type": "boolean" },
+        "lastPlaySeat": { "type": "integer" },
+        "hostAckShow": { "type": "boolean" },
+        "guestAckShow": { "type": "boolean" }
+      },
+      "required": [
+        "roundNumber",
+        "dealerSeat",
+        "activeTurnSeat",
+        "hostHand",
+        "guestHand",
+        "hostPlayedCards",
+        "guestPlayedCards",
+        "cribCards",
+        "hostDiscarded",
+        "guestDiscarded",
+        "starterCard",
+        "peggingPile",
+        "peggingCount",
+        "peggingHistory",
+        "hostSaidGo",
+        "guestSaidGo",
+        "lastPlaySeat",
+        "hostAckShow",
+        "guestAckShow"
+      ]
+    },
+    "CribbageRoom": {
+      "title": "CribbageRoom",
+      "description": "Real-time two-player Cribbage room state synchronized across both players.",
+      "type": "object",
+      "properties": {
+        "roomCode": { "type": "string" },
+        "hostUid": { "type": "string" },
+        "hostName": { "type": "string" },
+        "guestUid": { "type": "string" },
+        "guestName": { "type": "string" },
+        "memberUids": { "type": "array" },
+        "status": {
+          "type": "string",
+          "enum": ["WAITING", "DISCARD", "PEGGING", "SHOW", "FINISHED", "ABANDONED"]
+        },
+        "targetScore": { "type": "integer" },
+        "hostScore": { "type": "integer" },
+        "hostBackPeg": { "type": "integer" },
+        "guestScore": { "type": "integer" },
+        "guestBackPeg": { "type": "integer" },
+        "winnerSeat": { "type": "integer" },
+        "lastActionSummary": { "type": "string" },
+        "stateVersion": { "type": "integer" },
+        "round": { "$ref": "#/entities/RoundState" },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the room was created (FieldValue.serverTimestamp())."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the room was last updated (FieldValue.serverTimestamp())."
+        }
+      },
+      "required": [
+        "roomCode",
+        "hostUid",
+        "hostName",
+        "guestUid",
+        "guestName",
+        "memberUids",
+        "status",
+        "targetScore",
+        "hostScore",
+        "hostBackPeg",
+        "guestScore",
+        "guestBackPeg",
+        "winnerSeat",
+        "lastActionSummary",
+        "stateVersion",
+        "round",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Authenticated user's Cribbage profile and lifetime statistics."
+    },
+    "/users/{userId}/matchHistory/{historyId}": {
+      "schema": { "$ref": "#/entities/MatchRecord" },
+      "description": "Completed Cribbage match records owned by the user."
+    },
+    "/rooms/{roomId}": {
+      "schema": { "$ref": "#/entities/CribbageRoom" },
+      "description": "Live two-player Cribbage game rooms keyed by room code."
+    }
+  }
+}

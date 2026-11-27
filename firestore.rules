@@ -1,0 +1,251 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- GLOBAL HELPERS ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidRoomId(id) {
+      return id is string && id.size() >= 4 && id.size() <= 12 && id.matches('^[A-Z0-9]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isBoundedStringList(arr, maxLen) {
+      return arr is list && arr.size() <= maxLen && (arr.size() == 0 || arr[0] is string);
+    }
+
+    // --- VALIDATION BLUEPRINTS ---
+
+    function isValidUserProfile(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 40 &&
+             data.gamesPlayed is int && data.gamesPlayed >= 0 && data.gamesPlayed <= 1000000 &&
+             data.gamesWon is int && data.gamesWon >= 0 && data.gamesWon <= data.gamesPlayed &&
+             data.skunksGiven is int && data.skunksGiven >= 0 && data.skunksGiven <= data.gamesWon &&
+             data.highestHandScore is int && data.highestHandScore >= 0 && data.highestHandScore <= 29 &&
+             data.totalPointsPegged is int && data.totalPointsPegged >= 0 && data.totalPointsPegged <= 100000000 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidMatchRecord(data) {
+      return data.opponentName is string && data.opponentName.size() >= 1 && data.opponentName.size() <= 40 &&
+             data.matchMode in ['MULTIPLAYER_CLOUD', 'MULTIPLAYER_WS', 'PRACTICE_BOT'] &&
+             data.myScore is int && data.myScore >= 0 && data.myScore <= 121 &&
+             data.opponentScore is int && data.opponentScore >= 0 && data.opponentScore <= 121 &&
+             data.won is bool &&
+             data.skunk is bool &&
+             data.highestHand is int && data.highestHand >= 0 && data.highestHand <= 29 &&
+             data.roomCode is string && data.roomCode.size() <= 12 &&
+             data.createdAt is timestamp && data.createdAt <= request.time;
+    }
+
+    function isValidRound(r) {
+      return r is map &&
+             r.size() == 19 &&
+             r.roundNumber is int && r.roundNumber >= 1 && r.roundNumber <= 100 &&
+             (r.dealerSeat == 0 || r.dealerSeat == 1) &&
+             (r.activeTurnSeat == 0 || r.activeTurnSeat == 1) &&
+             r.hostHand is list && r.hostHand.size() <= 6 &&
+             r.guestHand is list && r.guestHand.size() <= 6 &&
+             r.hostPlayedCards is list && r.hostPlayedCards.size() <= 4 &&
+             r.guestPlayedCards is list && r.guestPlayedCards.size() <= 4 &&
+             r.cribCards is list && r.cribCards.size() <= 4 &&
+             r.hostDiscarded is bool &&
+             r.guestDiscarded is bool &&
+             r.starterCard is string && r.starterCard.size() <= 4 &&
+             r.peggingPile is list && r.peggingPile.size() <= 8 &&
+             r.peggingCount is int && r.peggingCount >= 0 && r.peggingCount <= 31 &&
+             r.peggingHistory is list && r.peggingHistory.size() <= 16 &&
+             r.hostSaidGo is bool &&
+             r.guestSaidGo is bool &&
+             r.lastPlaySeat is int && r.lastPlaySeat >= -1 && r.lastPlaySeat <= 1 &&
+             r.hostAckShow is bool &&
+             r.guestAckShow is bool;
+    }
+
+    function isValidRoom(data) {
+      return data.size() == 18 &&
+             data.roomCode is string && data.roomCode.size() >= 4 && data.roomCode.size() <= 12 &&
+             data.hostUid is string && data.hostUid.size() >= 1 && data.hostUid.size() <= 128 &&
+             data.hostName is string && data.hostName.size() >= 1 && data.hostName.size() <= 40 &&
+             data.guestUid is string && data.guestUid.size() <= 128 &&
+             data.guestName is string && data.guestName.size() <= 40 &&
+             data.memberUids is list && data.memberUids.size() >= 1 && data.memberUids.size() <= 2 && data.memberUids[0] == data.hostUid &&
+             data.status in ['WAITING', 'DISCARD', 'PEGGING', 'SHOW', 'FINISHED', 'ABANDONED'] &&
+             (data.targetScore == 61 || data.targetScore == 121) &&
+             data.hostScore is int && data.hostScore >= 0 && data.hostScore <= 121 &&
+             data.hostBackPeg is int && data.hostBackPeg >= 0 && data.hostBackPeg <= 121 &&
+             data.guestScore is int && data.guestScore >= 0 && data.guestScore <= 121 &&
+             data.guestBackPeg is int && data.guestBackPeg >= 0 && data.guestBackPeg <= 121 &&
+             data.winnerSeat is int && data.winnerSeat >= -1 && data.winnerSeat <= 1 &&
+             data.lastActionSummary is string && data.lastActionSummary.size() <= 180 &&
+             data.stateVersion is int && data.stateVersion >= 0 && data.stateVersion <= 100000 &&
+             isValidRound(data.round) &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isRoomJoinAction(next, prev) {
+      return prev.status == 'WAITING' &&
+             next.status == 'DISCARD' &&
+             prev.guestUid == '' &&
+             request.auth.uid != prev.hostUid &&
+             next.guestUid == request.auth.uid &&
+             next.guestName.size() >= 1 &&
+             next.memberUids.size() == 2 &&
+             next.memberUids[1] == request.auth.uid &&
+             next.stateVersion == prev.stateVersion + 1 &&
+             next.diff(prev).affectedKeys().hasOnly([
+               'guestUid', 'guestName', 'memberUids', 'status',
+               'round', 'lastActionSummary', 'stateVersion', 'updatedAt'
+             ]);
+    }
+
+    function isRoomGameMoveAction(next, prev) {
+      return prev.status in ['DISCARD', 'PEGGING', 'SHOW'] &&
+             next.status in ['DISCARD', 'PEGGING', 'SHOW', 'FINISHED'] &&
+             request.auth.uid in prev.memberUids &&
+             next.guestUid == prev.guestUid &&
+             next.guestName == prev.guestName &&
+             next.memberUids == prev.memberUids &&
+             next.stateVersion == prev.stateVersion + 1 &&
+             next.diff(prev).affectedKeys().hasOnly([
+               'status', 'hostScore', 'hostBackPeg', 'guestScore', 'guestBackPeg',
+               'winnerSeat', 'round', 'lastActionSummary', 'stateVersion', 'updatedAt'
+             ]);
+    }
+
+    function isRoomAbandonAction(next, prev) {
+      return next.status == 'ABANDONED' &&
+             request.auth.uid in prev.memberUids &&
+             next.guestUid == prev.guestUid &&
+             next.guestName == prev.guestName &&
+             next.memberUids == prev.memberUids &&
+             next.stateVersion == prev.stateVersion + 1 &&
+             next.diff(prev).affectedKeys().hasOnly([
+               'status', 'lastActionSummary', 'stateVersion', 'updatedAt'
+             ]);
+    }
+
+    // --- COLLECTION RULES ---
+
+    match /users/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && request.auth.uid == userId;
+      allow list: if false;
+
+      allow create: if isSignedIn() &&
+                       isValidId(userId) &&
+                       request.auth.uid == userId &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().keys().hasAll([
+                         'userId', 'displayName', 'gamesPlayed', 'gamesWon',
+                         'skunksGiven', 'highestHandScore', 'totalPointsPegged',
+                         'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'displayName', 'gamesPlayed', 'gamesWon',
+                         'skunksGiven', 'highestHandScore', 'totalPointsPegged',
+                         'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidUserProfile(incoming());
+
+      allow update: if isSignedIn() &&
+                       isValidId(userId) &&
+                       request.auth.uid == userId &&
+                       isValidUserProfile(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'displayName', 'gamesPlayed', 'gamesWon',
+                         'skunksGiven', 'highestHandScore', 'totalPointsPegged',
+                         'updatedAt'
+                       ]);
+
+      allow delete: if isSignedIn() && isValidId(userId) && request.auth.uid == userId;
+
+      match /matchHistory/{historyId} {
+        allow get: if isSignedIn() && isValidId(userId) && isValidId(historyId) && request.auth.uid == userId;
+        allow list: if isSignedIn() && isValidId(userId) && request.auth.uid == userId;
+
+        allow create: if isSignedIn() &&
+                         isValidId(userId) &&
+                         isValidId(historyId) &&
+                         request.auth.uid == userId &&
+                         incoming().keys().hasAll([
+                           'opponentName', 'matchMode', 'myScore', 'opponentScore',
+                           'won', 'skunk', 'highestHand', 'roomCode', 'createdAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'opponentName', 'matchMode', 'myScore', 'opponentScore',
+                           'won', 'skunk', 'highestHand', 'roomCode', 'createdAt'
+                         ]) &&
+                         isValidMatchRecord(incoming());
+
+        allow update: if false;
+        allow delete: if isSignedIn() && isValidId(userId) && isValidId(historyId) && request.auth.uid == userId;
+      }
+    }
+
+    match /rooms/{roomId} {
+      allow get: if isSignedIn() &&
+                    isValidRoomId(roomId) &&
+                    (request.auth.uid in existing().memberUids || existing().status == 'WAITING');
+
+      allow list: if isSignedIn() &&
+                     (request.auth.uid in existing().memberUids || existing().status == 'WAITING');
+
+      allow create: if isSignedIn() &&
+                       isValidRoomId(roomId) &&
+                       incoming().roomCode == roomId &&
+                       incoming().hostUid == request.auth.uid &&
+                       incoming().guestUid == '' &&
+                       incoming().guestName == '' &&
+                       incoming().memberUids.size() == 1 &&
+                       incoming().memberUids[0] == request.auth.uid &&
+                       incoming().status == 'WAITING' &&
+                       incoming().winnerSeat == -1 &&
+                       incoming().stateVersion == 0 &&
+                       isValidRoom(incoming());
+
+      allow update: if isSignedIn() &&
+                       isValidRoomId(roomId) &&
+                       isValidRoom(incoming()) &&
+                       incoming().roomCode == existing().roomCode &&
+                       incoming().hostUid == existing().hostUid &&
+                       incoming().hostName == existing().hostName &&
+                       incoming().targetScore == existing().targetScore &&
+                       incoming().createdAt == existing().createdAt &&
+                       !(existing().status in ['FINISHED', 'ABANDONED']) &&
+                       (
+                         isRoomJoinAction(incoming(), existing()) ||
+                         isRoomGameMoveAction(incoming(), existing()) ||
+                         isRoomAbandonAction(incoming(), existing())
+                       );
+
+      allow delete: if isSignedIn() &&
+                       isValidRoomId(roomId) &&
+                       existing().hostUid == request.auth.uid &&
+                       existing().status == 'WAITING';
+    }
+  }
+}

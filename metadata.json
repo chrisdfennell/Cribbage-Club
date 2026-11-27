@@ -1,0 +1,6 @@
+{
+  "name": "Cribbage Club",
+  "description": "Real-time multiplayer Cribbage with an interactive wooden pegboard, room codes, full 121-point scoring, and match stats.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

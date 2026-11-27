@@ -1,0 +1,20 @@
+<resources>
+    <string name="app_name">Cribbage Club</string>
+    <string name="sign_in_with_google">Sign in with Google</string>
+    <string name="club_tagline">Handcrafted multiplayer Cribbage to 121</string>
+    <string name="nav_tables">Tables</string>
+    <string name="nav_history">History</string>
+    <string name="nav_rules_sync">Rules &amp; Sync</string>
+    <string name="host_new_table">Host Table</string>
+    <string name="join_by_code">Join Table</string>
+    <string name="practice_vs_bot">Solo Practice</string>
+    <string name="send_to_crib">Send 2 to Crib</string>
+    <string name="say_go">Say Go</string>
+    <string name="next_hand">Deal Next Hand</string>
+    <string name="leave_table">Leave Table</string>
+    <string name="copy_room_code">Copy Code</string>
+    <string name="sign_out">Sign Out</string>
+    <string name="cd_club_hero">Walnut cribbage board with brass and crimson pegs alongside playing cards on green felt</string>
+    <string name="cd_card_back">Face-down ornate playing card</string>
+    <string name="cd_pegboard">Interactive 121-point walnut cribbage pegboard</string>
+</resources>
